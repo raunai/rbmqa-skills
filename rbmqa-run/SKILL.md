@@ -38,14 +38,21 @@ If the folder is empty or missing, stop and tell the developer to run `/rbmqa-te
 
 ---
 
-## 3. Ask for target environment
+## 3. Ask for product URLs
 
 Ask the developer:
-> "Which environment should the tests run against? (e.g. staging, prod, local — or paste a URL)"
+> "Paste the product URLs you want to test against, comma-separated."
+> Example: `https://stg3.rhnonprod.com/us/en/catalog/product/product.jsp/prod31850060, https://stg3.rhnonprod.com/us/en/catalog/product/product.jsp/prod32350465`
 
-Wait for their answer. Call this value `<envUrl>`.
+Wait for their answer. Parse the response as a comma-separated list of URLs. Trim whitespace from each.
 
-If the developer gives a name (e.g. `staging`) rather than a URL, resolve it using the base URLs defined in `<repoDir>/playwright.config.ts`. If no match is found, ask for the full URL.
+**Validation — reject keywords, require full URLs:**
+If the developer pastes a name or keyword instead of a URL (e.g. `staging`, `stg2`, `stg3`, `prod`, `local`, or any value that does not start with `http://` or `https://`), stop and repeat the question:
+> "Please paste full product URLs starting with `https://` — environment names like `staging` or `stg3` are not accepted."
+
+Do not proceed until every entry in the list is a valid URL starting with `http://` or `https://`.
+
+Call the base origin of the first URL (e.g. `https://stg3.rhnonprod.com`) `<envUrl>` — this is used to verify the environment and set `BASE_URL`. Store the full list as `<productUrls>`.
 
 ---
 
