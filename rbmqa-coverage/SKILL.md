@@ -95,15 +95,17 @@ Environment: <envUrl>
 | P3 | ... | ... | ... | ... | ... | ... |
 
 ## Scenario detail
-| ID | Title | Priority | Status | Note |
-|---|---|---|---|---|
-| CHK-001 | Customer completes checkout | P1 | ✅ Verified | 4.2s |
-| CHK-002 | Checkout blocked on declined card | P2 | ✅ Verified | 2.1s |
-| CHK-003 | Guest checkout | P2 | ❌ Failing | Locator not found |
-| CHK-004 | Add to cart from wishlist | P2 | 🔧 Pending fixture | Missing: authenticated guest session |
-| CHK-005 | Order history pagination | P3 | ⏭️ Skipped | — |
-| CHK-006 | Save for later | P3 | ⚠️ No test | — |
+| ID | Title | Priority | Status | Note | Evidence |
+|---|---|---|---|---|---|
+| CHK-001 | Customer completes checkout | P1 | ✅ Verified | 4.2s | [video](../.results/…/recording.webm) |
+| CHK-002 | Checkout blocked on declined card | P2 | ✅ Verified | 2.1s | [video](../.results/…/recording.webm) |
+| CHK-003 | Guest checkout | P2 | ❌ Failing | Locator not found | [video](../.results/…/recording.webm) · [screenshot](../.results/…/CHK-003-failure.jpg) |
+| CHK-004 | Add to cart from wishlist | P2 | 🔧 Pending fixture | Missing: authenticated guest session | — |
+| CHK-005 | Order history pagination | P3 | ⏭️ Skipped | — | — |
+| CHK-006 | Save for later | P3 | ⚠️ No test | — | — |
 ```
+
+**Evidence column:** take it from the merged file — every test that ran has a `video`, and a Failing one also has a `screenshot` (paths relative to the working folder). The report is saved in `reports/`, so prefix each link with `../`. Tests that did not run (Pending fixture, Skipped, No test) have none: write `—`. If a test that ran has no video, say so in the Note ("no recording — spec does not import from `../fixtures`").
 
 **More than one site:** print a comparison table first, then the Summary, By priority and Scenario detail blocks once per site under a `## <envKey> — <envUrl>` heading, and replace the single `Environment:` line with one line per site:
 

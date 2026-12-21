@@ -96,6 +96,12 @@ A `test.fixme` means *the test cannot be written yet because something that does
 
 A test is **never** marked `fixme` because a test id is missing — the pipeline adds the id to the app, and if it truly cannot (for example the file has your uncommitted changes, or you declined edits on `develop`) it stops and asks you: fix and retry, continue with role/label locators, or leave those scenarios out for now (the coverage report then shows them as No test). Nor because it might fail, because a pasted product lacks the feature (the retry on the next product covers that), or because the writer was unsure of a locator. Those show up as Failing, so a real bug is never hidden. Before using a tag the writer checks the fixtures, the module helper and a **helper index** of every exported helper in the repo, so "not in the context" can no longer mean "not told about it".
 
+## Recordings and screenshots
+
+Every test run is **recorded** — the Playwright repo's own recorder (`PW_RECORD=all`) saves one `recording.webm` per test — and every **failing** test also gets a **screenshot**. Files are kept per pass in `.results/<module>-<site>-p<k>-artifacts/` (screenshots in a `screenshots/` sub-folder). The run output lists the video and screenshot of each failed test, and the coverage report has an **Evidence** column linking them. Playwright clears a pass's folder at the start of the next run of the same module and site, so copy anything you want to keep.
+
+This needs every spec to import `test` and `expect` from the repo's `../fixtures` (the conventions require it, and `rbmqa-tests` checks for it). A spec that imports straight from `@playwright/test` would leave **no** video and **no** screenshot: with recording on, the repo switches its built-in video and screenshots off.
+
 ## What the skills may change
 
 | Where | What the pipeline may do |

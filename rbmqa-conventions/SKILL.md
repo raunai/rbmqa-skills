@@ -176,6 +176,8 @@ expect((await order.json()).status).toBe('PLACED');
 ## 5. Test structure
 
 ```ts
+import { test, expect } from '../fixtures';
+
 test('[ID-001] Scenario title',
   { tag: ['@e2e', '@jira:SHOP-142'] },
   async ({ page, request }) => {
@@ -198,6 +200,7 @@ test('[ID-001] Scenario title',
 );
 ```
 
+- **Imports: `import { test, expect } from '../fixtures';`** (a spec lives in `tests/<module>/`). Never import `test` or `expect` from `@playwright/test`. The repo's `test` records every run and attaches a screenshot to every failure; with a direct import the run leaves **no video and no screenshot**. Type-only imports (`import type { Page } from '@playwright/test'`) are fine.
 - Title starts with `[<scenario-id>]` — always.
 - Tags copied exactly from the scenario — never add, remove or invent tags.
 - Arrange → Act → Assert order — always.

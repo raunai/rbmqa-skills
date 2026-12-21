@@ -247,6 +247,7 @@ For each group, spawn one agent with these exact instructions:
 >
 > Then:
 > - Read `scenarios/<module>.json` for the full scenario details of your assigned scenarios.
+> - Import `test` and `expect` from `'../fixtures'` — never from `@playwright/test` (that would leave the run with no recording and no failure screenshot).
 > - One test per scenario. Title = `[<ID>] <scenario title>`.
 > - Product: a scenario whose `product` is `"any"` opens the product from `process.env.RBMQA_PRODUCT_PATH`, exactly as `rbmqa-conventions` section 2 shows (it is the product the developer pastes when the tests run). A scenario with a catalog key uses that catalog entry. Never hardcode a product URL or ID.
 > - Tags copied exactly from the scenario — never add, remove or invent tags.
@@ -271,6 +272,12 @@ Run a TypeScript check inside the Playwright repo:
 cd <repoDir> && npx tsc --noEmit
 ```
 If it fails, send the exact error lines to the writer that owns the affected file and ask it to fix them. One retry per writer.
+
+Then check that no spec imports `test` or `expect` straight from `@playwright/test` (those runs would leave no recording and no failure screenshot):
+```bash
+grep -n -E "import \{[^}]*\b(test|expect)\b[^}]*\} from '@playwright/test'" <repoDir>/tests/<module>/*.spec.ts
+```
+It must print nothing. If it prints a line, send it to the writer that owns the file to change it to `from '../fixtures'` (one retry).
 
 ---
 

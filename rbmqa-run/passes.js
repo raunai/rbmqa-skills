@@ -10,6 +10,8 @@
  *   node passes.js merge <meta.json> <envKey>
  *       Reads runs[envKey].passes[] from the meta file, merges the pass result files in order and writes runs[envKey].mergedFile.
  *       A test's final status is "passed" if it passed on ANY product (the first one it passed on), otherwise its last failure.
+ *       Every test (and every attempt) also carries "video" and "screenshot": paths, relative to the working folder, of the
+ *       recording and the failure screenshot Playwright/the repo's recorder attached (null when there is none).
  *       Prints a one-line summary.
  */
 'use strict';
@@ -36,6 +38,13 @@ function parseResults(report) {
         else if (t.status === 'expected' || t.status === 'flaky') status = 'passed';
         else status = last.status === 'timedOut' ? 'timedOut' : last.status === 'interrupted' ? 'interrupted' : 'failed';
         const message = last.error && last.error.message ? String(last.error.message).replace(ANSI, '').split('\n').find((l) => l.trim()) : null;
+        const atts = (last.attachments || []).filter((a) => a.path);
+        const video = (atts.find((a) => a.name === 'recording') || atts.find((a) => /^video\//.test(a.contentType || '')) || {}).path || null;
+        // The built-in screenshot is a file (path); the repo's recorder (PW_RECORD) attaches it inline as base64 (body).
+        const shot = (last.attachments || []).find((a) => a.name === 'screenshot') || {};
+        const screenshot = shot.path || null;
+        const screenshotBody = !shot.path && shot.body ? shot.body : null;
+        const screenshotExt = /png/.test(shot.contentType || '') ? 'png' : 'jpg';
         const m = ID_RE.exec(spec.title);
         out.push({
           key: `${t.projectName || ''}|${spec.file || ''}|${spec.title}`,
@@ -46,6 +55,10 @@ function parseResults(report) {
           durationMs: last.duration ?? null,
           error: message ? message.trim().slice(0, 300) : null,
           reason: fixme && fixme.description ? fixme.description : null,
+          video,
+          screenshot,
+          screenshotBody,
+          screenshotExt,
         });
       }
     }
@@ -76,19 +89,30 @@ function merge(metaFile, envKey) {
   if (!passes.length) { console.error(`run "${envKey}" has no passes`); process.exit(2); }
 
   const base = path.dirname(path.dirname(path.resolve(metaFile)));     // .results/<module>.meta.json -> working folder
+  const rel = (p) => (p ? path.relative(base, p) : null);        // evidence paths relative to the working folder
+  /** A screenshot that only exists inline in the results is written out as a real image file next to the recordings. */
+  const shotFile = (pass, t) => {
+    if (t.screenshot) return rel(t.screenshot);
+    if (!t.screenshotBody) return null;
+    const dir = path.join(base, '.results', `${meta.module}-${envKey}-p${pass}-artifacts`, 'screenshots');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${String(t.id || 'test').replace(/[^A-Za-z0-9._-]/g, '_')}-failure.${t.screenshotExt}`);
+    fs.writeFileSync(file, Buffer.from(t.screenshotBody, 'base64'));
+    return path.relative(base, file);
+  };
   const merged = new Map();
   for (const p of passes) {
     const file = path.resolve(base, p.resultsFile);
     if (!fs.existsSync(file)) continue;                                // a pass that never wrote results contributes nothing
     for (const t of parseResults(readJson(file))) {
-      const attempt = { pass: p.pass, productUrl: p.productUrl, status: t.status, error: t.error };
+      const attempt = { pass: p.pass, productUrl: p.productUrl, status: t.status, error: t.error, video: rel(t.video), screenshot: shotFile(p.pass, t) };
       const cur = merged.get(t.key);
       if (!cur) {
-        merged.set(t.key, { id: t.id, title: t.title, project: t.project, status: t.status, durationMs: t.durationMs, error: t.error, reason: t.reason, productUrl: p.productUrl, pass: p.pass, attempts: [attempt] });
+        merged.set(t.key, { id: t.id, title: t.title, project: t.project, status: t.status, durationMs: t.durationMs, error: t.error, reason: t.reason, video: rel(t.video), screenshot: shotFile(p.pass, t), productUrl: p.productUrl, pass: p.pass, attempts: [attempt] });
       } else {
         cur.attempts.push(attempt);
         if (cur.status !== 'passed') {                                 // a pass never overrides a success; a later pass replaces a failure
-          Object.assign(cur, { status: t.status, durationMs: t.durationMs, error: t.error, reason: t.reason, productUrl: p.productUrl, pass: p.pass });
+          Object.assign(cur, { status: t.status, durationMs: t.durationMs, error: t.error, reason: t.reason, video: rel(t.video), screenshot: shotFile(p.pass, t), productUrl: p.productUrl, pass: p.pass });
         }
       }
     }
