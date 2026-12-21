@@ -1,7 +1,7 @@
 ---
 name: rbmqa
-description: Master E2E pipeline. Derives module name from the prompt, then runs scenario generation, test writing, test execution and coverage in sequence.
-argument-hint: <what to test — Jira key, component name, or free description>
+description: Generates and runs Playwright E2E tests from a prompt — drafts scenarios for your approval, writes the tests, runs them in a visible browser against the product URLs you paste, and reports coverage. Can also run a single phase for an existing module, e.g. "run the tests for 16-od-pdp".
+argument-hint: <what to test — Jira key, component, or description — or a phase for an existing module>
 ---
 
 # E2E pipeline: $ARGUMENTS
@@ -9,6 +9,8 @@ argument-hint: <what to test — Jira key, component name, or free description>
 `<request>` = `$ARGUMENTS` (the full prompt — no module name required from the developer).
 
 Run the steps below in order. Do not skip a step or move to the next until the current one is complete.
+
+**Locking:** this pipeline holds a per-module lock while it runs — see `~/.claude/skills/rbmqa/lock.md` (read it once now). Different modules can run in parallel in separate terminals; the same module cannot.
 
 ---
 
@@ -36,13 +38,21 @@ Match the prompt to an existing folder if one fits. If not, derive a new `NN-keb
 Tell the developer:
 > "Tests will be written to `tests/<module>/`."
 
-Then proceed immediately. Do not wait for confirmation. `<module>` is locked and passed to every child skill unchanged.
+`<module>` is now locked and passed to every child skill unchanged.
+
+**If the prompt asks for only one phase of a module that already has work** (for example "run the tests for 16-od-pdp", "write the tests for 16-od-pdp", "coverage for 16-od-pdp"), do not start over. Take the lock, find the app repo if that phase needs it (scenarios or tests — see below), load only the skill for that phase — `rbmqa-scenarios`, `rbmqa-tests`, `rbmqa-run` or `rbmqa-coverage` — and use the files already on disk. Then release the lock, stop, and tell the developer which phase comes next. The other skills are internal steps; the developer cannot type them, so this is how a single phase gets started.
+
+**Take the lock** (lock.md §2). On `HELD`, ask about taking over; stop if the answer is no.
+
+**Find the app repo** `<appDir>` — the application the scenarios describe — by following `~/.claude/skills/rbmqa/app-repo.md`. On the **first run on this machine** it asks once for the application's name in its `package.json` and saves it; on later runs it finds the folder by that name itself and asks only if several folders match (or none). Skip this when the request is only to run the tests or build the coverage report. Keep `<appDir>` for the whole pipeline: the scenario and test steps use it and do not ask again.
+
+Then proceed immediately (apart from the app-repo question on the first run, or when several folders match). Do not wait for further confirmation.
 
 ---
 
 ## Step 1 — Generate scenarios
 Load and follow the `rbmqa-scenarios` skill.
-Pass it: module = `<module>`, request = `<request>`.
+Pass it: module = `<module>`, request = `<request>`. It reads the app code only inside the `<appDir>` resolved in Step 0.
 
 **Gate:** After the scenario table is presented, pause and ask:
 > "Here are the draft scenarios. Approve to continue to test writing, or tell me what to change."
@@ -53,7 +63,7 @@ Do not proceed to Step 2 until the developer approves.
 
 ## Step 2 — Write tests
 Load and follow the `rbmqa-tests` skill.
-Pass it: module = `<module>`.
+Pass it: module = `<module>`. It uses the `<appDir>` resolved in Step 0 for the test-id step.
 
 Wait for all writers to finish before moving on.
 
@@ -63,11 +73,22 @@ Wait for all writers to finish before moving on.
 Load and follow the `rbmqa-run` skill.
 Pass it: module = `<module>`.
 
+`rbmqa-run` asks for the product URLs itself.
+
 ---
 
 ## Step 4 — Coverage report
 Load and follow the `rbmqa-coverage` skill.
 Pass it: module = `<module>`.
+
+When the report is saved, **release the lock** (lock.md §4).
+
+---
+
+## Pausing
+
+If the developer says to stop or pause at any point, or a step fails and the pipeline cannot continue: release the lock and tell them:
+> "Paused after `<last completed step>`. Continue later: reopen this conversation with `/resume` and ask for the next phase, or start a new session in this folder and run `/rbmqa` naming the phase and the module — for example `/rbmqa run the tests for <module>`."
 
 ---
 

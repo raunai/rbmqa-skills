@@ -1,12 +1,15 @@
 ---
 name: rbmqa-scenarios
-description: Prompt-only scenario generation. Reads the app source, drafts business-focused E2E scenarios, and presents them as a reviewed table. No code execution.
+description: Internal step of the /rbmqa pipeline (not a user command). Prompt-only scenario generation. Reads the app source, drafts business-focused E2E scenarios, and presents them as a reviewed table. No code execution.
 argument-hint: <module> <request>
+user-invocable: false
 ---
 
 # Generate scenarios: $ARGUMENTS
 
 Parse `$ARGUMENTS`: first word = `<module>`, rest = `<request>`.
+
+**App repo:** read the application code only inside `<appDir>` — the app repo `/rbmqa` resolved at the start of this conversation. Grep, glob and read there and nowhere else (never in the other repos that sit next to it), and write each scenario's `source` paths relative to it. If you were not given one (this skill was started on its own), find it first as described in `~/.claude/skills/rbmqa/app-repo.md`.
 
 ---
 
@@ -178,15 +181,17 @@ Write two files:
 ```
 
 **`product` field rules:**
-- If the scenario navigates to a product page, set `product` to the named key from the module's `PRODUCTS` catalog that best fits the scenario's requirements (e.g. `"PRODUCTS.withVideo"`, `"PRODUCTS.inactive"`, `"ATC_CANDIDATES.inStock"`).
-- Choose the most specific product that exercises the scenario — do not always default to `"PRODUCTS.primary"`.
+- If the scenario navigates to a product page **and needs a specific capability of that product**, set `product` to the named key from the module's `PRODUCTS` catalog that best fits the scenario's requirements (e.g. `"PRODUCTS.withVideo"`, `"PRODUCTS.inactive"`, `"ATC_CANDIDATES.inStock"`).
+- Choose the most specific product that exercises the scenario. If no special capability is needed, use `"any"` — do not pick a catalog product just to have one.
   - Scenario involves a hero video → `"PRODUCTS.withVideo"`
   - Scenario involves an inactive/unavailable product → `"PRODUCTS.inactive"`
   - Scenario involves add to cart → `"ATC_CANDIDATES.inStock"` (not a named PRODUCTS key — it is a pool, not a fixed product)
   - Scenario involves a finish-only swatch panel → `"PRODUCTS.finishOnly"`
   - Scenario involves a bespoke furniture CTA → `"PRODUCTS.bespokeFurniture"`
-  - Scenario is a generic happy-path with no specific product need → `"PRODUCTS.primary"`
-- If the module has no product catalog (no matching `helpers/<module-basename>.ts`), set `product` to `null`.
+  - Scenario needs an ordinary product page and no special product capability → `"any"`
+- If the scenario involves **no product page at all** (top navigation, cart, search, …), set `product` to `null`.
+- If the module has no product catalog (no matching `helpers/<module-basename>.ts`) but the scenario needs a product page, set `product` to `"any"`.
+- **`"any"` means:** at run time the test opens the products the developer pastes into `/rbmqa` — the 1st product first, and if the test fails it is re-run on the 2nd, 3rd, and so on. A scenario that needs a special product (video, inactive, finish-only, bespoke, an add-to-cart pool …) must name its catalog key instead; those tests are never re-run on another product.
 - Never invent a product ID. Use only keys that exist in the module's helper file.
 
 ---
@@ -198,3 +203,12 @@ Below it, show a one-line summary:
 > `<N> scenarios drafted (P1: X, P2: Y, P3: Z). Source files: <list>.`
 
 Then stop and wait for the developer's approval before anything else runs.
+
+---
+
+## 8. Lock
+
+The one place this skill touches the shell, and only for the lock. Follow `~/.claude/skills/rbmqa/lock.md`.
+- Standalone start (not from `/rbmqa`): acquire the module lock before step 1.
+- The scenario files are saved in step 6 before the developer approves. The saved table stays in `scenarios/<module>.md` and can be read again later without regenerating.
+- Release the lock only if this skill acquired it.
