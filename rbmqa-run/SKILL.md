@@ -154,6 +154,7 @@ Each pass starts from inside the Playwright repo. The `<envArgs>` part depends o
 ORIGINAL_DIR=$(pwd) && mkdir -p "$ORIGINAL_DIR/.results" && cd <repoDir> && env <envArgs> \
   PW_BASE_GREP='.' \
   RBMQA_PRODUCT_PATH='<path of product k>' \
+  PW_RECORD=all \
   PW_OUTPUT_DIR="$ORIGINAL_DIR/.results/<module>-<envKey>-p<k>-artifacts" \
   PLAYWRIGHT_JSON_OUTPUT_FILE="$ORIGINAL_DIR/.results/<module>.<envKey>.p<k>.json" \
   npx playwright test tests/<module>/ --headed --reporter=list,json --workers=2
@@ -166,6 +167,7 @@ Settings, and why each is needed:
 - `TEST_ENV=<envName>` → picks the environment (host, auth profile, endpoint routing) from `dashboard/dashboard.config.json`. `BASE_URL` alone would be ignored when `TEST_ENV` is set.
 - `PW_BASE_GREP='.'` → the repo's default filter only runs tests tagged `@smoke` or `@regression`; rbmqa tests carry other tags (or none), so without this the module would run **zero tests**. The repo still applies its own exclusions (`@ordering` unless enabled, `@signed-in` without valid auth). A CLI `--grep` is combined with it, so the retry filter works.
 - `RBMQA_PRODUCT_PATH` → the product page (path and query) the tests with `"product": "any"` open. Tests tied to a catalog product ignore it.
+- `PW_RECORD=all` → the Playwright repo's own recorder: **every test is recorded** (`recording.webm`) and **every failing test gets a screenshot**. It only works for specs that import `test` from the repo's `../fixtures` — which `rbmqa-conventions` requires. With `PW_RECORD` set the repo switches its built-in video and screenshots off, so a spec that imports `@playwright/test` directly would leave **no evidence at all**. (Without `PW_RECORD`, specs using the repo fixtures get a failure screenshot but no video.)
 - `PW_OUTPUT_DIR=.results/<module>-<envKey>-p<k>-artifacts` → Playwright wipes its output folder at the start of every run. A private folder per module, site and pass keeps traces, screenshots and videos safe — from the next pass and from other modules running in parallel.
 - `PLAYWRIGHT_JSON_OUTPUT_FILE=…` → where the JSON reporter writes. (There is no `--output-file` flag.) The path is absolute because the command runs from inside `<repoDir>`.
 - `--reporter=list,json` → live per-test status in the terminal plus machine-readable results. This replaces the repo's default reporters for this run, so no shared `playwright-report/` folder is touched either.
@@ -222,6 +224,13 @@ Print a results table. The **Product** column shows which product the test ended
 | CHK-002 | Checkout blocked when card declined | ✅ passed | 2 | 2.1s | failed on product 1, passed on product 2 |
 | CHK-003 | Guest checkout | ❌ failed | all 3 | 8.3s | Locator `getByTestId('guest-toggle')` not found |
 | CHK-004 | Add to cart from wishlist | 🔧 fixme | — | — | No confirmed way to force the feature flag ON |
+
+### Evidence — recordings and failure screenshots
+
+The merged file gives every test a `video` and every failed test a `screenshot` (paths relative to the working folder; `null` when there is none). Under the table, list each failed test:
+> `CHK-003 — video: .results/<module>-<envKey>-p1-artifacts/…/recording.webm · screenshot: .results/<module>-<envKey>-p1-artifacts/screenshots/CHK-003-failure.jpg`
+
+Then tell the developer where everything is: `.results/<module>-<envKey>-p<k>-artifacts/` — one folder per pass, holding a recording for every test run in that pass. Playwright clears that folder at the start of the next run of the same module, site and pass, so copy anything worth keeping. If a test has **no** video, its spec does not import `test` from `../fixtures`: say so — it is a convention violation to fix.
 
 Then print a one-line summary per site:
 > `Results: X passed, Y failed, Z fixme, W skipped out of N tests. Total time: Xs. Environment: <envUrl>.`
