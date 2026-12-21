@@ -10,7 +10,7 @@ argument-hint: <what to test — Jira key, component, or description — or a ph
 
 Run the steps below in order. Do not skip a step or move to the next until the current one is complete.
 
-**Locking:** this pipeline holds a per-module lock while it runs — see `~/.claude/skills/rbmqa/lock.md` (read it once now). Different modules can run in parallel in separate terminals; the same module cannot.
+**Locking:** this pipeline holds a per-module lock while it runs, kept at one fixed place (`~/.claude/rbmqa-locks/<module>`) — see `~/.claude/skills/rbmqa/lock.md` (read it once now). Different modules can run in parallel in separate terminals; the same module cannot.
 
 ---
 
@@ -35,11 +35,12 @@ Match the prompt to an existing folder if one fits. If not, derive a new `NN-keb
 - If the prompt clearly maps to one existing folder → use that folder name as `<module>`
 - If the prompt spans multiple existing folders OR describes a new cross-cutting flow → derive one new name in `NN-kebab-case` format
 
-Tell the developer:
 **Where files go.** Get the folder the pipeline was started in with `pwd` and call it `<workDir>`. Use its **full path** in every message about files, never a bare `reports/…`. Tell the developer:
 > "Tests will be written to `tests/<module>/` in the Playwright repo. Everything else is saved in the folder you started in, `<workDir>`: `scenarios/` (the scenario table), `reports/` (the coverage report) and `.results/` (run results, recordings and screenshots — a hidden folder)."
 
-**Check where you started.** If `<workDir>` is itself a git repository (`[ -d "<workDir>/.git" ]`), tell the developer: "You started in the git repo `<name>`. rbmqa will create `scenarios/`, `reports/`, `.results/` and `.rbmqa-locks/` inside it as untracked folders. Starting `/rbmqa` from a separate folder keeps your repos clean. Continue here?" Go on only if they say yes; otherwise stop and tell them to start Claude from another folder.
+The module lock is **not** kept in that folder. It lives at one fixed user-level place, `$HOME/.claude/rbmqa-locks/<module>`, so every session on this machine sees it whichever folder it was started in (lock.md).
+
+**Check where you started.** If `<workDir>` is itself a git repository (`[ -d "<workDir>/.git" ]`), tell the developer: "You started in the git repo `<name>`. rbmqa will create `scenarios/`, `reports/` and `.results/` inside it as untracked folders. Starting `/rbmqa` from a separate folder keeps your repos clean. Continue here?" Go on only if they say yes; otherwise stop and tell them to start Claude from another folder.
 
 `<module>` is now locked and passed to every child skill unchanged.
 
