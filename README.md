@@ -45,6 +45,7 @@ Everything except the tests themselves is saved in the folder you started Claude
 | Coverage report | `<working folder>/reports/<module>-coverage.md` |
 | Run results, videos, screenshots | `<working folder>/.results/` — a **hidden** folder (in Finder press ⌘⇧. to show it) |
 | The tests | the Playwright repo, `tests/<module>/` |
+| The module lock | `~/.claude/rbmqa-locks/<module>` — user level (not in the working folder); exists only while a run is in progress |
 | Test ids added to the app | the app repo, uncommitted — `git -C <app repo> diff` |
 
 Open the report with `open <path>` on macOS, or just tell Claude "open the report".
@@ -88,7 +89,7 @@ Every phase is safe to repeat: the tests phase only writes scenarios that have n
 ## Running in parallel
 
 - **Different modules** can run at the same time in separate terminals. Each module has its own scenarios, tests, results, artifacts folder and lock.
-- **The same module** is protected by a lock (`.rbmqa-locks/<module>`). A second session is told who holds it and since when, and can take over only if you say yes (for example after a crash).
+- **The same module** is protected by a lock kept at one fixed user-level place, `~/.claude/rbmqa-locks/<module>`, so sessions started from different folders still see it. A second session is told who holds it and since when, and can take over only if you say yes (for example after a crash).
 - Every run opens its own visible browser windows — use fewer workers when running several modules at once.
 
 ## How a run picks its environment
@@ -150,7 +151,8 @@ Add `--debug` to step through it in Playwright's Inspector. Use `TEST_ENV=local`
 
 | Where | What the pipeline may do |
 |---|---|
-| Your working folder | Write `scenarios/`, `.results/`, `reports/` and `.rbmqa-locks/` |
+| Your working folder | Write `scenarios/`, `.results/` and `reports/` |
+| `~/.claude/rbmqa-locks/` | Hold the per-module lock: one small folder per module while a run is in progress |
 | The Playwright repo | Write spec files under `tests/<module>/` — nothing else. It never pushes |
 | The app repo (for example `estore-ui`) | **Add `data-testid="…"` attributes to existing JSX elements — and nothing else** |
 
