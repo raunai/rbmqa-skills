@@ -304,7 +304,7 @@ If step 2b added any test ids, print them too:
 |---|---|---|
 | `checkout-guest-toggle` | Guest checkout toggle | src/modules/checkout/CheckoutPage.tsx:212 |
 
-and tell the developer: "These are **uncommitted** changes in `<appDir>` (branch `<branch>`). Review them with `git -C <appDir> diff`, then commit them yourself under your ticket — I never stage, commit or push the app repo." If the guard reported a skipped syntax check, repeat that warning here.
+and tell the developer: "These are **uncommitted** changes in `<appDir>` (branch `<branch>`). Review them with `git -C <appDir> diff`, then commit them yourself under your ticket — I never stage, commit or push the app repo." Also tell them: "These ids exist only in your local source. An environment runs *deployed* code, so tests that use them will fail with 'locator not found' on every environment except `local` (the local dev server) until the change is committed, merged and deployed there." If the guard reported a skipped syntax check, repeat that warning here.
 
 ---
 

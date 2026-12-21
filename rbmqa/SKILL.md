@@ -36,7 +36,10 @@ Match the prompt to an existing folder if one fits. If not, derive a new `NN-keb
 - If the prompt spans multiple existing folders OR describes a new cross-cutting flow → derive one new name in `NN-kebab-case` format
 
 Tell the developer:
-> "Tests will be written to `tests/<module>/`."
+**Where files go.** Get the folder the pipeline was started in with `pwd` and call it `<workDir>`. Use its **full path** in every message about files, never a bare `reports/…`. Tell the developer:
+> "Tests will be written to `tests/<module>/` in the Playwright repo. Everything else is saved in the folder you started in, `<workDir>`: `scenarios/` (the scenario table), `reports/` (the coverage report) and `.results/` (run results, recordings and screenshots — a hidden folder)."
+
+**Check where you started.** If `<workDir>` is itself a git repository (`[ -d "<workDir>/.git" ]`), tell the developer: "You started in the git repo `<name>`. rbmqa will create `scenarios/`, `reports/`, `.results/` and `.rbmqa-locks/` inside it as untracked folders. Starting `/rbmqa` from a separate folder keeps your repos clean. Continue here?" Go on only if they say yes; otherwise stop and tell them to start Claude from another folder.
 
 `<module>` is now locked and passed to every child skill unchanged.
 
@@ -94,3 +97,5 @@ If the developer says to stop or pause at any point, or a step fails and the pip
 
 ## Done
 Show a one-paragraph summary: module name, scenarios approved, tests written, pass/fail count, coverage percentage.
+
+Then list **where everything is, as full paths** (`<workDir>` from Step 0): the coverage report, the folder with the videos and screenshots, the scenario table, and the tests folder in the Playwright repo. End with: "Say "open the report" and I will open it." (On macOS that is `open '<workDir>/reports/<module>-coverage.md'`.)
