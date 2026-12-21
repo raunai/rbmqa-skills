@@ -130,6 +130,11 @@ Classify every URL, checking the rows **in this order**, and print one line per 
 
 and repeat the warnings in the results summary at the end of step 6.
 
+**Test ids added earlier in this conversation.** If the test-id step (`rbmqa-tests` step 2b) added `data-testid` attributes, they exist only in the developer's **local** app source. A site whose environment is not `local` runs deployed code that does not have them yet, so every test that uses an added id will fail with "locator not found". Before running such a site, tell the developer how many ids were added and which scenarios use them, and ask:
+> "These test ids were added to your local app source, not to `<envUrl>`. Tests that use them will fail until the change is deployed there. Run anyway, or skip this site?"
+
+Run only if they say yes. If the conversation shows no test-id step (for example a fresh session), skip this paragraph.
+
 ---
 
 ## 5. Run the suite
@@ -227,10 +232,10 @@ Print a results table. The **Product** column shows which product the test ended
 
 ### Evidence — recordings and failure screenshots
 
-The merged file gives every test a `video` and every failed test a `screenshot` (paths relative to the working folder; `null` when there is none). Under the table, list each failed test:
-> `CHK-003 — video: .results/<module>-<envKey>-p1-artifacts/…/recording.webm · screenshot: .results/<module>-<envKey>-p1-artifacts/screenshots/CHK-003-failure.jpg`
+The merged file gives every test a `video` and every failed test a `screenshot` (paths relative to the working folder; `null` when there is none). Under the table, list each failed test with **full paths** — prefix the folder the pipeline was started in (`<workDir>`, from `pwd`), so they can be clicked or copied:
+> `CHK-003 — video: <workDir>/.results/<module>-<envKey>-p1-artifacts/…/recording.webm · screenshot: <workDir>/.results/<module>-<envKey>-p1-artifacts/screenshots/CHK-003-failure.jpg`
 
-Then tell the developer where everything is: `.results/<module>-<envKey>-p<k>-artifacts/` — one folder per pass, holding a recording for every test run in that pass. Playwright clears that folder at the start of the next run of the same module, site and pass, so copy anything worth keeping. If a test has **no** video, its spec does not import `test` from `../fixtures`: say so — it is a convention violation to fix.
+Then tell the developer where everything is: `<workDir>/.results/<module>-<envKey>-p<k>-artifacts/` (a hidden folder; Finder: ⌘⇧.) — one folder per pass, holding a recording for every test run in that pass. Playwright clears that folder at the start of the next run of the same module, site and pass, so copy anything worth keeping. If a test has **no** video, its spec does not import `test` from `../fixtures`: say so — it is a convention violation to fix.
 
 Then print a one-line summary per site:
 > `Results: X passed, Y failed, Z fixme, W skipped out of N tests. Total time: Xs. Environment: <envUrl>.`

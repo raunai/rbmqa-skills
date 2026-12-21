@@ -154,7 +154,12 @@ Based on the results, suggest the most important action:
 - If all tested scenarios pass but some have no test → "Write missing tests: ask me to write the tests for `<module>`."
 - If everything is green → "Full coverage. Nothing left to do for `<module>`."
 
-Save the report to `reports/<module>-coverage.md`.
+Save the report to `reports/<module>-coverage.md`, then tell the developer exactly where everything is, as **full paths** — prefix the folder the pipeline was started in, `<workDir>` (run `pwd` if you do not have it):
+> Coverage report: `<workDir>/reports/<module>-coverage.md`
+> Videos and screenshots: `<workDir>/.results/<module>-<envKey>-p<k>-artifacts/` (a hidden folder — in Finder press ⌘⇧. to show it)
+> Scenario table: `<workDir>/scenarios/<module>.md`
+> Tests: `<repoDir>/tests/<module>/`
+> Say "open the report" and I will open it (on macOS: `open '<workDir>/reports/<module>-coverage.md'`).
 
 ---
 

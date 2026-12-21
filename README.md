@@ -35,6 +35,22 @@ Only **`/rbmqa`** is a command. Every other skill is an internal step that `/rbm
 
 You also need Node.js (the run skill reads the Playwright repo's environment list with it) and the Playwright repo (`rh-playwright`) — the test-writing step clones it to `~/Desktop/playwright` if it is not on your machine.
 
+## Where are my files?
+
+Everything except the tests themselves is saved in the folder you started Claude in — the **working folder**. `/rbmqa` prints its full path at the start of a run and lists every file's full path at the end.
+
+| What | Where |
+|---|---|
+| Scenario table | `<working folder>/scenarios/<module>.md` (and `.json`) |
+| Coverage report | `<working folder>/reports/<module>-coverage.md` |
+| Run results, videos, screenshots | `<working folder>/.results/` — a **hidden** folder (in Finder press ⌘⇧. to show it) |
+| The tests | the Playwright repo, `tests/<module>/` |
+| Test ids added to the app | the app repo, uncommitted — `git -C <app repo> diff` |
+
+Open the report with `open <path>` on macOS, or just tell Claude "open the report".
+
+**Start from a plain folder of your own** — not from inside the Playwright repo or the app repo. Otherwise `scenarios/`, `reports/` and `.results/` would be created inside that repo as untracked folders; `/rbmqa` warns you and asks before continuing.
+
 ## Updating
 
 ```bash
@@ -102,6 +118,34 @@ Every test run is **recorded** — the Playwright repo's own recorder (`PW_RECOR
 
 This needs every spec to import `test` and `expect` from the repo's `../fixtures` (the conventions require it, and `rbmqa-tests` checks for it). A spec that imports straight from `@playwright/test` would leave **no** video and **no** screenshot: with recording on, the repo switches its built-in video and screenshots off.
 
+## Debugging a failing test
+
+**Start from the coverage report** (`reports/<module>-coverage.md`). A scenario with status **Failing** has a *Note* (the first line of the error) and an *Evidence* column linking its video and screenshot. In order:
+
+1. **Screenshot** — what the page looked like at the moment of failure.
+2. **Video** — how it got there (slow load, a dialog in the way, a bot-protection page, a wrong click).
+3. **`error-context.md`** — next to the recording, in the test's folder under `.results/<module>-<site>-p<k>-artifacts/`: the error with expected vs received values and Playwright's call log.
+4. **Which product** — the report says if a test "failed on all N products" or passed on a later one. `.results/<module>.<site>.merged.json` lists every attempt with its product and error.
+
+**What the symptom usually means**
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| `getByTestId('…')` not found, and the id was **added** by the test-id step | The id exists only in your **local** app source. An environment runs *deployed* code, so it is missing there until your change is committed, merged and deployed (it does exist on the `local` environment, your dev server) | Check `git -C <app repo> diff`; deploy the change, or run against `local` |
+| Locator not found, the id already existed | The element is not rendered for that product, or the id changed | Compare with the other products' results; open the video |
+| Passed on a later product, failed on the first | The first product lacks the feature or data — the test is fine | Nothing to fix; consider which products you paste |
+| Timeout, blank page or a challenge page in the video | Slow environment, VPN dropped, or bot protection | Check the URL warnings from the run; re-run |
+| `expected …, received …` | A real app bug, or a scenario whose `then` line is wrong | Compare with the scenario in `scenarios/<module>.md`; fix the scenario or file the bug. Never hide it with `test.fixme` |
+| Status **Pending fixture** (`fixme`) | Not a failure: something has to be added first | See the **Engineer actions** table in the report |
+
+**Re-run one scenario by hand** (headed, from the Playwright repo; `PW_OUTPUT_DIR` keeps the repo's own `test-results` untouched):
+```bash
+cd <Playwright repo> && env TEST_ENV=<env> PW_BASE_GREP='.' \
+  RBMQA_PRODUCT_PATH='<product path and query>' PW_RECORD=all PW_OUTPUT_DIR=/tmp/rbmqa-debug \
+  npx playwright test tests/<module>/ --grep '\[CHK-003\]' --headed
+```
+Add `--debug` to step through it in Playwright's Inspector. Use `TEST_ENV=local` for your local dev server.
+
 ## What the skills may change
 
 | Where | What the pipeline may do |
@@ -110,7 +154,7 @@ This needs every spec to import `test` and `expect` from the repo's `../fixtures
 | The Playwright repo | Write spec files under `tests/<module>/` — nothing else. It never pushes |
 | The app repo (for example `estore-ui`) | **Add `data-testid="…"` attributes to existing JSX elements — and nothing else** |
 
-The app-repo permission is narrow on purpose, and it is enforced by a script, not just by instructions. In `rbmqa-tests` step 2b the test writer takes a snapshot of the app repo, adds only the ids the scenarios need (kebab-case, unique in `src/`, on elements that have no usable id), and then `rbmqa-tests/verify-testid-diff.js` checks the git diff. The check fails on any change that is not a pure `data-testid` insertion: edited text, imports, formatting, renamed or removed ids, new/deleted/renamed files, non-`.tsx`/`.jsx` files, files outside `src/`, a duplicate id, a file that no longer parses, a commit or a staged change. A failed check is undone and reported; it is never left in the app.
+The app-repo permission is narrow on purpose, and it is enforced by a script, not just by instructions. In `rbmqa-tests` step 2b the test writer takes a snapshot of the app repo, adds only the ids the scenarios need (kebab-case, unique in `src/`, on elements that have no usable id), and then `rbmqa-tests/verify-testid-diff.js` checks the git diff. The check fails on any change that is not a pure `data-testid` insertion: edited text, imports, formatting, renamed or removed ids, new/deleted/renamed files, non-`.tsx`/`.jsx` files, files outside `src/`, a duplicate id, a file that no longer parses, a commit or a staged change. A failed check is undone and reported; it is never left in the app. Added ids exist only in your local source until you commit, merge and deploy the change — the run asks before testing a deployed environment with them (see *Debugging a failing test*).
 
 Also guaranteed: files you already have uncommitted changes in are never edited; if the app repo is on `develop`, `main`, `master` or a `release*` branch the skill asks first; and nothing is ever staged, committed or pushed in the app repo — you review `git diff` and commit under your own ticket. If the app repo cannot be found, no ids are added and the tests use `test.fixme` naming the id an engineer must add.
 
