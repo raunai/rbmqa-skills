@@ -47,8 +47,8 @@ Read all fields before writing a single line. The scenario is the spec — the t
 **Rule: always look for a fixture first.**
 Check the fixtures listed in the repo context. If a fixture exists for the given state (e.g. `loggedInUser`, `cartWithItem`), use it — do not recreate it.
 
-**Product navigation — use the catalog, never hardcode a URL or product ID.**
-If the scenario has a `product` field (e.g. `"PRODUCTS.withVideo"`), use that exact export from the module helper:
+**Product navigation — never hardcode a URL or product ID.**
+New scenarios use `"product": "any"` (below). Scenario files from earlier runs may still name a catalog key such as `"PRODUCTS.withVideo"`; for those, use that exact export from the module helper:
 
 ```ts
 import { PRODUCTS, openOdPdp } from '../../helpers/od-pdp';
@@ -200,7 +200,7 @@ test('[ID-001] Scenario title',
 );
 ```
 
-- **Imports: `import { test, expect } from '../fixtures';`** (a spec lives in `tests/<module>/`). Never import `test` or `expect` from `@playwright/test`. The repo's `test` records every run and attaches a screenshot to every failure; with a direct import the run leaves **no video and no screenshot**. Type-only imports (`import type { Page } from '@playwright/test'`) are fine.
+- **Imports: `import { test, expect } from '../fixtures';`** (a spec lives in `tests/<module>/`). A test that needs a module fixture imports them from that fixtures file instead (`'../<name>-fixtures'`, which extends `../fixtures`; `rbmqa-fixtures` creates it). Never import `test` or `expect` from `@playwright/test`. The repo's `test` records every run and attaches a screenshot to every failure; with a direct import the run leaves **no video and no screenshot**. Type-only imports (`import type { Page } from '@playwright/test'`) are fine.
 - Title starts with `[<scenario-id>]` — always.
 - Tags copied exactly from the scenario — never add, remove or invent tags.
 - Arrange → Act → Assert order — always.
@@ -227,7 +227,7 @@ Mocking determines what gets intercepted during Arrange and Assert. The rule dep
 - One spec file per feature area — not one file per scenario.
 - File name: `<module>.<feature>.spec.ts` (e.g. `checkout.happy.spec.ts`, `checkout.errors.spec.ts`).
 - Group tests inside a file under `test.describe('<Module>: <feature>', () => { ... })`.
-- Do not create helpers or page objects inside spec files. If one is needed and is not in the helper index, mark the test `test.fixme` with the `[fixture]` tag and name what is missing.
+- Do not create fixtures, helpers or page objects inside spec files, and do not create them anywhere else either. If one is needed and is not in the helper index, mark the test `test.fixme` with the `[fixture]`, `[mock]` or `[flag]` tag and name what is missing. The `rbmqa-fixtures` step — the only step allowed to create them — builds them in the run step, after the product URLs are checked, and rewrites the test.
 
 ---
 
@@ -237,9 +237,9 @@ Mocking determines what gets intercepted during Arrange and Assert. The rule dep
 
 | Tag | Use when | The reason must name |
 |---|---|---|
-| `[fixture]` | the `given` state has no fixture, helper or API path in the repo | the state needed, and what to build |
-| `[mock]` | an `@ui-flow` scenario must stub our own API and there is no `mocks` fixture or helper | the operation or endpoint, and the response to stub |
-| `[flag]` | a feature flag must be forced and no helper can force it | the flag, and why the existing helper cannot |
+| `[fixture]` | the `given` state, or a helper or page object the test needs, is missing from the repo (`rbmqa-fixtures` builds it before the run) | what is needed, and what it must do |
+| `[mock]` | an `@ui-flow` scenario must stub our own API and there is no `mocks` fixture or helper (`rbmqa-fixtures` builds it) | the operation or endpoint, and the response to stub |
+| `[flag]` | a feature flag must be forced and no helper can force it (`rbmqa-fixtures` builds the control) | the flag, and why the existing helper cannot |
 | `[page]` | `product` is `null`, no path is given, and the scenario needs a specific page | which page or path is needed |
 | `[unclear]` | a `when` or `then` line cannot be turned into exactly one action or assertion | the line, and the question to answer (this one is for the scenario author, not an engineer) |
 | `[env]` | the run was started without something the pipeline normally provides (no `RBMQA_PRODUCT_PATH`) | what was missing |
@@ -251,7 +251,7 @@ Format — one line, tag first:
 
 **Never mark a test `test.fixme` because:**
 - **the test might fail.** A failing assertion is a result, not a gap — write the test and let the report show it as Failing. `fixme` would hide a real bug.
-- **the pasted product lacks the feature.** The test fails on that product and is retried on the next one; that is what the retry is for.
+- **the pasted product lacks the feature, or the scenario needs a product with a particular property** (a swatch with no image, a legacy template, an inactive product, …). The developer pastes the products and knows what is being tested; the test runs on them, fails on one that does not fit and is retried on the next. Never look for a "known product" and never `fixme` for the lack of one.
 - **an element has no test id, or you are unsure about a locator.** The test-id step adds ids to the app, or the developer decides what to do. Use only the allowed ids, else role/label; if neither is usable, do not write the test and report it as not written.
 - **the scenario is long or hard.** Write it.
 - **the page is slow or flaky.** Rely on Playwright's auto-wait; never sleep.

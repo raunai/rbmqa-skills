@@ -181,18 +181,10 @@ Write two files:
 ```
 
 **`product` field rules:**
-- If the scenario navigates to a product page **and needs a specific capability of that product**, set `product` to the named key from the module's `PRODUCTS` catalog that best fits the scenario's requirements (e.g. `"PRODUCTS.withVideo"`, `"PRODUCTS.inactive"`, `"ATC_CANDIDATES.inStock"`).
-- Choose the most specific product that exercises the scenario. If no special capability is needed, use `"any"` — do not pick a catalog product just to have one.
-  - Scenario involves a hero video → `"PRODUCTS.withVideo"`
-  - Scenario involves an inactive/unavailable product → `"PRODUCTS.inactive"`
-  - Scenario involves add to cart → `"ATC_CANDIDATES.inStock"` (not a named PRODUCTS key — it is a pool, not a fixed product)
-  - Scenario involves a finish-only swatch panel → `"PRODUCTS.finishOnly"`
-  - Scenario involves a bespoke furniture CTA → `"PRODUCTS.bespokeFurniture"`
-  - Scenario needs an ordinary product page and no special product capability → `"any"`
+- If the scenario opens a product page, set `product` to `"any"`. At run time the test opens the products the developer pastes into `/rbmqa` — the 1st product first, and if the test fails it is re-run on the 2nd, 3rd, and so on.
+- The developer chooses the products to paste and knows what is being tested, so a scenario never has to find or name a product that has a particular property (a video, a finish swatch with no image, a legacy template, being in stock, inactive, …). Write what the product must have into the scenario's `given` (for example "A product whose finish swatch has no image") so the developer sees what to paste. Do not name catalog keys (`PRODUCTS.…`, `ATC_CANDIDATES.…`), and never invent a product ID.
 - If the scenario involves **no product page at all** (top navigation, cart, search, …), set `product` to `null`.
-- If the module has no product catalog (no matching `helpers/<module-basename>.ts`) but the scenario needs a product page, set `product` to `"any"`.
-- **`"any"` means:** at run time the test opens the products the developer pastes into `/rbmqa` — the 1st product first, and if the test fails it is re-run on the 2nd, 3rd, and so on. A scenario that needs a special product (video, inactive, finish-only, bespoke, an add-to-cart pool …) must name its catalog key instead; those tests are never re-run on another product.
-- Never invent a product ID. Use only keys that exist in the module's helper file.
+- Scenario files from earlier runs may still name a catalog key; the later steps keep honouring it, but new scenarios do not.
 
 ---
 

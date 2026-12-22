@@ -42,6 +42,7 @@ Then read:
 - each run's `mergedFile` → one result per test for that site (the passes on the developer's 1st, 2nd, 3rd … product, already merged by `rbmqa-run`)
 - `.results/<module>.meta.json` → the environment URL of each site. Never guess one that is not there.
 - `<repoDir>/tests/<module>/` → all spec files, as a fallback for detecting `test.fixme` entries
+- `.results/<module>.fixtures.json`, **if it exists** → what the `rbmqa-fixtures` step created, updated and proved before the run (`created`, `updated`, `needs[]` with an `outcome` of `proven`, `unproven`, `draft-failed` or `cannot-build`, and `testsUsing`: test ID → the files created or updated for it). Absent when no test needed a fixture.
 
 Match each scenario ID to its entry in the merged file (`id`). Do the matching and the classification in step 3 **separately for every run** — the same scenario can pass on one site and fail on another.
 
@@ -51,6 +52,7 @@ Each merged test already has a `status`:
 - `fixme` → **Pending fixture**. `reason` is what an engineer must add — use it as the Note.
 - `skipped` → **Skipped**.
 Show the product only for scenarios whose `product` is `"any"` (the others do not use the pasted products).
+For a scenario listed in `testsUsing`, add "uses new fixture `<file>`" to its Note — and "(unproven)" when its need's outcome is `unproven` — so that when it fails the developer checks that file too.
 
 Fallback, only if a scenario has no entry at all: scan the spec files for a `test(...)` whose title contains `[<ID>]` and whose body calls `test.fixme(true, '<reason>')`, and use that reason as **Pending fixture**; otherwise it is **No test**.
 
@@ -141,6 +143,16 @@ If any scenario is **Pending fixture**, group them by the tag at the start of th
 
 Say how many scenarios each tag blocks. `[unclear]` is for whoever wrote the scenarios, not an engineer; `[env]` means the tests were started outside `/rbmqa`.
 
+**Fixtures, helpers and page objects.** If `<module>.fixtures.json` exists, print what the fixture step did, then one row per need that is **not** `proven`:
+
+| Need | Outcome | What the developer must do |
+|---|---|---|
+| `guestSession` (fixture) — SWZ-021 | ❌ draft failed its own check | Finish `<repoDir>/tests/guest-fixtures.ts` (draft kept); the error and a patch are in `<workDir>/.results/<module>-fixtures/` |
+| open a swatch detail (page object) — SWZ-012 | ⚠️ unproven after 2 repair attempts | Look at `pages/pdp.page.ts` and the attempts in `<module>.fixtures.json`; the test runs and is reported as Failing |
+| `forceFlagX` (flag) — VMC-001 | ⛔ cannot be built | The flag is evaluated on the server; the reason is in the test's `fixme` note |
+
+Also list every file created or updated in the Playwright repo and say they are **uncommitted**: "Review with `git -C <repoDir> status` and `git -C <repoDir> diff`; I never stage, commit or push the Playwright repo."
+
 ---
 
 ## 6. Next steps
@@ -149,7 +161,7 @@ Based on the results, suggest the most important action:
 
 - If any P1 is failing or missing (on any site) → "Fix P1 gaps before anything else."
 - If P1 is green but P2 has failures → "Investigate P2 failures: `<ID>` — `<reason>`."
-- If any are **Pending fixture** → "Engineer action required: add what the *Engineer actions* table lists (`[fixture]`, `[mock]`, `[flag]`, `[page]`). `[unclear]` ones need the scenario clarified first. Then ask me to write the tests again to complete those tests."
+- If any are **Pending fixture** → "Engineer action required: add what the *Engineer actions* table lists (`[fixture]`, `[mock]`, `[flag]`, `[page]`) — for a draft the fixture step kept, finish that file. `[unclear]` ones need the scenario clarified first. Then ask me to run the tests again: the fixture step picks the draft up and carries on."
 - If any are **Skipped** → "Investigate why these tests are skipped — they may be hiding failures."
 - If all tested scenarios pass but some have no test → "Write missing tests: ask me to write the tests for `<module>`."
 - If everything is green → "Full coverage. Nothing left to do for `<module>`."

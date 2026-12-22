@@ -77,7 +77,7 @@ Wait for all writers to finish before moving on.
 Load and follow the `rbmqa-run` skill.
 Pass it: module = `<module>`.
 
-`rbmqa-run` asks for the product URLs itself.
+`rbmqa-run` asks for the product URLs itself. After it has checked them it runs the `rbmqa-fixtures` step, which builds and proves any fixture, helper or page object that blocked tests need (in the Playwright repo, uncommitted) before the tests are run.
 
 ---
 
@@ -97,6 +97,6 @@ If the developer says to stop or pause at any point, or a step fails and the pip
 ---
 
 ## Done
-Show a one-paragraph summary: module name, scenarios approved, tests written, pass/fail count, coverage percentage.
+Show a one-paragraph summary: module name, scenarios approved, tests written, pass/fail count, coverage percentage — and, if the fixture step created or changed files in the Playwright repo, how many (they are uncommitted).
 
 Then list **where everything is, as full paths** (`<workDir>` from Step 0): the coverage report, the folder with the videos and screenshots, the scenario table, and the tests folder in the Playwright repo. End with: "Say "open the report" and I will open it." (On macOS that is `open '<workDir>/reports/<module>-coverage.md'`.)
