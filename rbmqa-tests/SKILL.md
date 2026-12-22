@@ -249,7 +249,7 @@ For each group, spawn one agent with these exact instructions:
 > - Read `scenarios/<module>.json` for the full scenario details of your assigned scenarios.
 > - Import `test` and `expect` from `'../fixtures'` — never from `@playwright/test` (that would leave the run with no recording and no failure screenshot).
 > - One test per scenario. Title = `[<ID>] <scenario title>`.
-> - Product: a scenario whose `product` is `"any"` opens the product from `process.env.RBMQA_PRODUCT_PATH`, exactly as `rbmqa-conventions` section 2 shows (it is the product the developer pastes when the tests run). A scenario with a catalog key uses that catalog entry. Never hardcode a product URL or ID.
+> - Product: a scenario whose `product` is `"any"` opens the product from `process.env.RBMQA_PRODUCT_PATH`, exactly as `rbmqa-conventions` section 2 shows (it is the product the developer pastes when the tests run — the developer picks products that suit what is being tested, so never `fixme` a test because it needs a product with some property). An older scenario that still names a catalog key uses that catalog entry. Never hardcode a product URL or ID.
 > - Tags copied exactly from the scenario — never add, remove or invent tags.
 > - Write to `<repoDir>/tests/<module>/<module>.<feature>.spec.ts`. Add to an existing file if one covers the feature.
 > - Mark a test `test.fixme` **only** for the reasons in `rbmqa-conventions` section 8, written as `test('[<ID>] <title>', async ({ page }) => { test.fixme(true, '[<tag>] <what is missing> — needed for: <the line>. <what must be added>.'); });` with the matching tag (`[fixture]`, `[mock]`, `[flag]`, `[page]`, `[unclear]`). The reason string is shown in the run results and grouped by tag in the coverage report, so name precisely what must be added. Check the fixtures, the helper index and the module helper first — and open a helper named in the index if it might do the job. **Never mark a test `test.fixme` because it might fail**: write it, and let a failure show as Failing. Never use `test.todo`.
@@ -291,7 +291,7 @@ Print a table:
 | CHK-003 | Guest checkout | 🔧 fixme — no fixture for an authenticated guest session | tests/checkout/checkout.happy.spec.ts |
 | CHK-009 | Promo banner can be closed | ✗ not written — no usable locator for the banner's close control (developer chose "continue with role/label") | — |
 
-If any test is marked `test.fixme`, group them by tag — this is the list of what has to be added before they can run:
+If any test is marked `test.fixme`, group them by tag — this is the list of what has to be added before they can run. Tests tagged `[fixture]`, `[mock]` or `[flag]` are built automatically by the `rbmqa-fixtures` step of the run phase (after the product URLs are checked), which also proves them with a real run; say so:
 
 | Tag | Scenarios | What must be added |
 |---|---|---|

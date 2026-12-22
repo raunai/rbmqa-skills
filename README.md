@@ -13,6 +13,7 @@ Only **`/rbmqa`** is a command. Every other skill is an internal step that `/rbm
 | `rbmqa-tests` | internal — writes Playwright tests from approved scenarios, and may add `data-testid` attributes to the app (nothing else) |
 | `rbmqa-conventions` | internal — hard rules every test must follow |
 | `rbmqa-run` | internal — runs the test suite for a module |
+| `rbmqa-fixtures` | internal — called by `rbmqa-run` before the tests run: builds and proves the fixtures, helpers and page objects that blocked tests need |
 | `rbmqa-coverage` | internal — generates the coverage report |
 
 `rbmqa/lock.md` and `rbmqa/app-repo.md` are not skills — they are the per-module lock protocol and the "find the app repo" procedure the skills above share.
@@ -96,7 +97,7 @@ Every phase is safe to repeat: the tests phase only writes scenarios that have n
 
 The run step asks for **product URLs** (comma-separated, full `https://` URLs — names like `stg3` or `prod` are rejected). The URLs may be on several sites (for example `intb` and `stg2`): they are grouped by site, and each site is tested in its own run, one after the other, with its own results file. The coverage report then compares the sites. The site is matched against the Playwright repo's environment list (`dashboard/dashboard.config.json`) and the run uses that `TEST_ENV`; an unknown host falls back to `BASE_URL` with default auth. Production hosts need an explicit confirmation. Before any test runs, every product URL is requested (following redirects) and must return a real HTML page: error statuses, non-HTML or empty responses, and unreachable hosts stop the run (with a VPN hint for VPN-only environments), while bot-protection pages and redirects away from the product (to a different path or host) only produce a warning. 
 
-**Products.** On each site the pasted URLs, in the order you pasted them, are the products under test. Scenarios marked `"product": "any"` run on the first one; a test that fails is re-run on the second, then the third, and so on, and the report shows which product it passed on — or that it failed on all of them. Scenarios that need a special catalog product (video, inactive, add-to-cart pool, …) keep using that product and are never retried on another. The retry logic lives in `rbmqa-run/passes.js`.
+**Products.** On each site the pasted URLs, in the order you pasted them, are the products under test. Scenarios marked `"product": "any"` run on the first one; a test that fails is re-run on the second, then the third, and so on, and the report shows which product it passed on — or that it failed on all of them. You choose the products and know what is being tested, so paste products that suit it — a scenario that needs a product with some property (a video, a swatch with no image, an inactive product, …) says so in its `given` and runs on your pasted products like any other; the pipeline never searches for a "known product" and never marks a test `fixme` for the lack of one. (Scenario files from older runs that name a catalog product keep using it and are never retried on another.) The retry logic lives in `rbmqa-run/passes.js`.
 
 ## When a test is marked `test.fixme`
 
@@ -104,7 +105,7 @@ A `test.fixme` means *the test cannot be written yet because something that does
 
 | Tag | Meaning |
 |---|---|
-| `[fixture]` | the `given` state has no fixture, helper or API path in the Playwright repo |
+| `[fixture]` | the `given` state, or a helper or page object the test needs, is missing from the Playwright repo |
 | `[mock]` | an `@ui-flow` scenario must stub the app's own API and there is no `mocks` fixture or helper |
 | `[flag]` | a feature flag must be forced and no helper can force it |
 | `[page]` | the scenario needs a specific page and none was given |
@@ -112,6 +113,29 @@ A `test.fixme` means *the test cannot be written yet because something that does
 | `[env]` | the tests were started outside `/rbmqa`, so no product was provided |
 
 A test is **never** marked `fixme` because a test id is missing — the pipeline adds the id to the app, and if it truly cannot (for example the file has your uncommitted changes, or you declined edits on `develop`) it stops and asks you: fix and retry, continue with role/label locators, or leave those scenarios out for now (the coverage report then shows them as No test). Nor because it might fail, because a pasted product lacks the feature (the retry on the next product covers that), or because the writer was unsure of a locator. Those show up as Failing, so a real bug is never hidden. Before using a tag the writer checks the fixtures, the module helper and a **helper index** of every exported helper in the repo, so "not in the context" can no longer mean "not told about it".
+
+`[fixture]`, `[mock]` and `[flag]` tests are not left for you: see *Fixtures, helpers and page objects* below.
+
+## Fixtures, helpers and page objects
+
+The test writers may not create these, so a test that needs one is first marked `test.fixme`. Then, in the run phase — **after** your product URLs are checked and **before** the tests run — the `rbmqa-fixtures` step takes over:
+
+```
+blocked tests found -> list what they need (fixture / helper / page object)
+  -> for each: an existing file whose job it is -> update it (add lines only)
+               otherwise                         -> a new file, same folder, same style
+  -> rewrite the blocked tests to use it
+  -> run one of those tests on your first pasted product
+       the fixture works         -> the tests are real
+       the fixture fails its own check -> YOU finish it (details below)
+       the fixture works, test fails   -> the AI diagnoses; if the fixture is at fault it repairs it (2 attempts)
+```
+
+- **Where files go:** fixtures in `tests/<name>-fixtures.ts` (extending `tests/fixtures.ts`, the way `tests/ordering-fixtures.ts` does), helpers in `helpers/<name>.ts`, page objects in `pages/<name>.page.ts`. It reads neighbouring files first and copies their style.
+- **What it can build:** a stub for a call the *browser* makes (server-rendered data cannot be stubbed), a way to force a feature flag the browser can reach, a helper or page object that finds elements by test id, role or label. When something cannot be built it writes nothing and tells you exactly why and what to change; the test stays `fixme`.
+- **How a fixture proves itself:** every fixture records facts (for a mock: how many calls the page made and how many it answered) and throws an error starting `[fixture-check]` only when it is certainly at fault. A test that fails while its fixture works is an ordinary **Failing** test and the report says "uses new fixture `<file>`" next to it, so you check both.
+- **When a fixture fails its own check:** updated files are put back exactly as they were, new files stay as **drafts**, the tests go back to `fixme` with the draft's path, and the error and a patch are saved in `.results/<module>-fixtures/`. Finish the draft and run again — the next run picks it up.
+- **Review:** everything it creates or changes in the Playwright repo is **uncommitted**; see it with `git status` and `git diff`. It never stages, commits or pushes.
 
 ## Recordings and screenshots
 
@@ -153,12 +177,14 @@ Add `--debug` to step through it in Playwright's Inspector. Use `TEST_ENV=local`
 |---|---|
 | Your working folder | Write `scenarios/`, `.results/` and `reports/` |
 | `~/.claude/rbmqa-locks/` | Hold the per-module lock: one small folder per module while a run is in progress |
-| The Playwright repo | Write spec files under `tests/<module>/` — nothing else. It never pushes |
+| The Playwright repo | Write spec files under `tests/<module>/`. The fixture step may also create new `.ts` files under `tests/`, `helpers/` and `pages/`, and may update an existing file there **only by adding lines** — never `tests/fixtures.ts` or the files it imports. It never commits or pushes |
 | The app repo (for example `estore-ui`) | **Add `data-testid="…"` attributes to existing JSX elements — and nothing else** |
 
 The app-repo permission is narrow on purpose, and it is enforced by a script, not just by instructions. In `rbmqa-tests` step 2b the test writer takes a snapshot of the app repo, adds only the ids the scenarios need (kebab-case, unique in `src/`, on elements that have no usable id), and then `rbmqa-tests/verify-testid-diff.js` checks the git diff. The check fails on any change that is not a pure `data-testid` insertion: edited text, imports, formatting, renamed or removed ids, new/deleted/renamed files, non-`.tsx`/`.jsx` files, files outside `src/`, a duplicate id, a file that no longer parses, a commit or a staged change. A failed check is undone and reported; it is never left in the app. Added ids exist only in your local source until you commit, merge and deploy the change — the run asks before testing a deployed environment with them (see *Debugging a failing test*).
 
-Also guaranteed: files you already have uncommitted changes in are never edited; if the app repo is on `develop`, `main`, `master` or a `release*` branch the skill asks first; and nothing is ever staged, committed or pushed in the app repo — you review `git diff` and commit under your own ticket. If the app repo cannot be found, no ids are added and the tests use `test.fixme` naming the id an engineer must add.
+The Playwright-repo permission is enforced the same way: `rbmqa-fixtures/verify-additive-diff.js` takes a snapshot before the first edit, backs up every existing file before it is updated, and afterwards fails on a removed or changed line, a file outside the three folders, a protected file (`tests/fixtures.ts` and everything it imports — recording, failure reports, auth profile, endpoint routing), a file you already had uncommitted changes in, a syntax error, a commit or a staged change. A failed check is fixed or the file put back from its backup; nothing is ever undone with `git reset`, `checkout`, `stash` or `clean`.
+
+Also guaranteed in the app repo: files you already have uncommitted changes in are never edited; if the app repo is on `develop`, `main`, `master` or a `release*` branch the skill asks first; and nothing is ever staged, committed or pushed in the app repo — you review `git diff` and commit under your own ticket. If the app repo cannot be found, no ids are added and the tests use `test.fixme` naming the id an engineer must add.
 
 ## Contributing
 

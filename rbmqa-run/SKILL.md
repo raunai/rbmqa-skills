@@ -1,6 +1,6 @@
 ---
 name: rbmqa-run
-description: Internal step of the /rbmqa pipeline (not a user command). Runs the Playwright test suite for a module. Asks for product URLs, resolves the target environment from them, checks that every URL returns a real HTML page, runs the tests headed on the first product and re-runs failures on the next ones, saves structured results, and reports pass/fail per scenario.
+description: Internal step of the /rbmqa pipeline (not a user command). Runs the Playwright test suite for a module. Asks for product URLs, resolves the target environment from them, checks that every URL returns a real HTML page, builds and proves any fixture, helper or page object that blocked tests need (rbmqa-fixtures), runs the tests headed on the first product and re-runs failures on the next ones, saves structured results, and reports pass/fail per scenario.
 argument-hint: <module>
 user-invocable: false
 ---
@@ -137,6 +137,12 @@ Run only if they say yes. If the conversation shows no test-id step (for example
 
 ---
 
+## 4b. Build what blocked tests need (fixtures, helpers, page objects)
+
+Some tests may be marked `test.fixme` because a fixture, helper or page object they need does not exist yet. Before the main run, load and follow the `rbmqa-fixtures` skill. Pass it: module = `<module>`, `<repoDir>`, `<workDir>`, `<appDir>` if it is known, and — from steps 3–4 — the **first site that will actually be run** (its `<envKey>` and `<envArgs>`) with its **first product path**. It finds the blocked tests, writes what is missing in the repo's own style (changing an existing file only by adding lines), rewrites those tests to use it, proves it with a real run on that product, repairs it when it can, and reports what it did. If no test is blocked by such a need it does nothing and says nothing. Then carry on with step 5 — the rewritten tests are part of the run.
+
+---
+
 ## 5. Run the suite
 
 Run the module's tests once **per site**, one after the other (never in parallel — two runs would compete for the same browser window and repo). Within a site, work in **passes**, one product at a time:
@@ -219,7 +225,9 @@ A test's final status is `passed` if it passed on **any** product (the first one
 
 After each site's merge, read `.results/<module>.<envKey>.merged.json` (each test has `status`, `durationMs`, `error`, `reason`, `productUrl`, `pass` and `attempts`). With more than one site, print each site's table under its own heading (`### <envKey> — <envUrl>`).
 
-Statuses are `passed`, `failed` (also `timedOut` / `interrupted`), `fixme` (the test is marked `test.fixme`; `reason` says what an engineer must add) and `skipped`.
+Statuses are `passed`, `failed` (also `timedOut` / `interrupted`), `fixme` (the test is marked `test.fixme`; `reason` says what an engineer must add — after step 4b only what the fixtures step could not build, or what its proof run could not make work) and `skipped`.
+
+If `.results/<module>.fixtures.json` exists (written by step 4b), add under the table the one-table summary of what the step created and updated, and mark every failed test listed in its `testsUsing` with "uses new fixture `<file>`" so the developer also checks that file.
 
 Print a results table. The **Product** column shows which product the test ended on (`1` = the first URL); add `all <n>` when a failed test was tried on several products:
 
